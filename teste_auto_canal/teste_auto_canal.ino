@@ -129,23 +129,19 @@ void onDataReceived(const esp_now_recv_info_t *info, const uint8_t *data,
                     int length) {
   if (info == nullptr || info->src_addr == nullptr || info->rx_ctrl == nullptr ||
       data == nullptr || rxQueue == nullptr) {
-    malformedFrames++;
-    return;
+    malformedFrames++; return;
   }
 
   rxCallbackFrames++;
   if (length != sizeof(TestPacket)) {
-    malformedFrames++;
-    return;
+    malformedFrames++; return;
   }
 
   ReceivedFrame frame{};
   memcpy(&frame.packet, data, sizeof(frame.packet));
   memcpy(frame.mac, info->src_addr, sizeof(frame.mac));
   frame.rssi = info->rx_ctrl->rssi;
-  if (xQueueSend(rxQueue, &frame, 0) != pdTRUE) {
-    droppedFrames++;
-  }
+  if (xQueueSend(rxQueue, &frame, 0) != pdTRUE) droppedFrames++;
 }
 
 uint8_t chooseChannel() {
@@ -207,9 +203,7 @@ bool addPeer(const uint8_t *mac, uint8_t channel) {
   peer.encrypt = false;
 
   const esp_err_t result = esp_now_add_peer(&peer);
-  if (result == ESP_OK || result == ESP_ERR_ESPNOW_EXIST) {
-    return true;
-  }
+  if (result == ESP_OK || result == ESP_ERR_ESPNOW_EXIST) return true;
   Serial.printf("Falha ao adicionar peer: %d\r\n", result);
   return false;
 }
@@ -353,9 +347,7 @@ void handleSerialCommand(char *command) {
 
   char *end = nullptr;
   const long dbm = strtol(command + 1, &end, 10);
-  while (*end == ' ' || *end == '\t') {
-    end++;
-  }
+  while (*end == ' ' || *end == '\t') end++;
   if (end == command + 1 || *end != '\0' ||
       dbm < MIN_TX_POWER_DBM || dbm > MAX_TX_POWER_DBM) {
     Serial.println("Potencia invalida. Use p <dBm>, de 2 a 20; exemplo: p 12");
@@ -465,8 +457,7 @@ void processReceivedFrames() {
   ReceivedFrame frame{};
   while (xQueueReceive(rxQueue, &frame, 0) == pdTRUE) {
     if (frame.packet.magic != PACKET_MAGIC) {
-      invalidPackets++;
-      continue;
+      invalidPackets++; continue;
     }
 
     if (IS_INITIATOR) {
@@ -487,12 +478,15 @@ void processReceivedFrames() {
         const uint32_t rttUs = micros() - sentAtUs;
         waitingForPong = false;
         stats.received++;
+
         stats.rttTotalUs += rttUs;
         if (rttUs < stats.rttMinUs) stats.rttMinUs = rttUs;
         if (rttUs > stats.rttMaxUs) stats.rttMaxUs = rttUs;
+
         stats.pongRssiTotal += frame.rssi;
         if (frame.rssi < stats.pongRssiMin) stats.pongRssiMin = frame.rssi;
         if (frame.rssi > stats.pongRssiMax) stats.pongRssiMax = frame.rssi;
+
         stats.pingRssiSamples++;
         stats.pingRssiTotal += frame.packet.pingRssi;
         if (autoPowerSweepActive) {
@@ -515,9 +509,7 @@ void processReceivedFrames() {
     if (frame.packet.type == PACKET_HELLO &&
         frame.packet.channel == currentChannel) {
       if (!channelLocked) {
-        if (!addPeer(frame.mac, currentChannel)) {
-          continue;
-        }
+        if (!addPeer(frame.mac, currentChannel)) continue;
         channelLocked = true;
         selectedChannel = currentChannel;
         sessionStarted = true;
@@ -530,8 +522,7 @@ void processReceivedFrames() {
       if (frame.packet.txPowerDbm < MIN_TX_POWER_DBM ||
           frame.packet.txPowerDbm > MAX_TX_POWER_DBM ||
           !setTxPowerDbm(frame.packet.txPowerDbm)) {
-        invalidPackets++;
-        continue;
+        invalidPackets++; continue;
       }
       stats.received++;
       stats.pingRssiSamples++;
@@ -651,9 +642,7 @@ void setup() {
   printTxPower();
   Serial.printf("Taxa PHY ESP-NOW: %s\r\n", phyRateName());
 
-  if (IS_INITIATOR && !addPeer(BROADCAST_MAC, selectedChannel)) {
-    return;
-  }
+  if (IS_INITIATOR && !addPeer(BROADCAST_MAC, selectedChannel)) return;
 
   initialized = true;
   if (IS_INITIATOR) {
@@ -673,8 +662,7 @@ void setup() {
 
 void loop() {
   if (!initialized) {
-    delay(1000);
-    return;
+    delay(1000); return;
   }
 
   processSerialCommands();
@@ -705,8 +693,8 @@ void loop() {
                       currentChannel);
       }
     }
-    delay(1);
-    return;
+
+    delay(1); return;
   }
 
   if (IS_INITIATOR) {

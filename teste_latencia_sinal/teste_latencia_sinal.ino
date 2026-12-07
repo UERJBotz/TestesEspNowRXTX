@@ -4,10 +4,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-constexpr uint8_t INITIAL_WIFI_CHANNEL = 6;
 #ifndef ESP_NOW_TEST_IS_INITIATOR
 #define ESP_NOW_TEST_IS_INITIATOR 1
 #endif
+
+constexpr uint8_t INITIAL_WIFI_CHANNEL = 6;
 constexpr bool IS_INITIATOR = ESP_NOW_TEST_IS_INITIATOR != 0;
 constexpr int INITIAL_TX_POWER_DBM = 20;
 constexpr int MIN_TX_POWER_DBM = 2;
@@ -87,14 +88,12 @@ void onDataReceived(const esp_now_recv_info_t *info, const uint8_t *data,
                     int length) {
   if (info == nullptr || info->src_addr == nullptr || info->rx_ctrl == nullptr ||
       data == nullptr || rxQueue == nullptr) {
-    ++malformedFrames;
-    return;
+    malformedFrames++; return;
   }
 
-  ++rxCallbackFrames;
+  rxCallbackFrames++;
   if (length != sizeof(TestPacket)) {
-    ++malformedFrames;
-    return;
+    malformedFrames++; return;
   }
 
   ReceivedFrame frame{};
@@ -102,9 +101,7 @@ void onDataReceived(const esp_now_recv_info_t *info, const uint8_t *data,
   memcpy(frame.mac, info->src_addr, sizeof(frame.mac));
   frame.rssi = info->rx_ctrl->rssi;
 
-  if (xQueueSend(rxQueue, &frame, 0) != pdTRUE) {
-    ++droppedFrames;
-  }
+  if (xQueueSend(rxQueue, &frame, 0) != pdTRUE) droppedFrames++;
 }
 
 bool addPeer(const uint8_t *mac) {
@@ -114,9 +111,7 @@ bool addPeer(const uint8_t *mac) {
   peer.encrypt = false;
 
   const esp_err_t result = esp_now_add_peer(&peer);
-  if (result == ESP_OK || result == ESP_ERR_ESPNOW_EXIST) {
-    return true;
-  }
+  if (result == ESP_OK || result == ESP_ERR_ESPNOW_EXIST) return true;
 
   Serial.printf("Falha ao adicionar peer: %d\r\n", result);
   return false;
@@ -148,9 +143,7 @@ void handleSerialCommand(char *command) {
   if (command[0] == 'c' || command[0] == 'C') {
     char *end = nullptr;
     const long channel = strtol(command + 1, &end, 10);
-    while (*end == ' ' || *end == '\t') {
-      ++end;
-    }
+    while (*end == ' ' || *end == '\t') end++;
     if (end == command + 1 || *end != '\0' || channel < 1 || channel > 13) {
       Serial.println("Canal invalido. Use c <canal>, de 1 a 13; exemplo: c 6");
       return;
@@ -166,9 +159,7 @@ void handleSerialCommand(char *command) {
 
   char *end = nullptr;
   const long dbm = strtol(command + 1, &end, 10);
-  while (*end == ' ' || *end == '\t') {
-    ++end;
-  }
+  while (*end == ' ' || *end == '\t') end++;
   if (end == command + 1 || *end != '\0' ||
       dbm < MIN_TX_POWER_DBM || dbm > MAX_TX_POWER_DBM) {
     Serial.println("Potencia invalida. Use p <dBm>, de 2 a 20; exemplo: p 12");
@@ -224,14 +215,12 @@ void sendPing() {
   pendingSequence = packet.sequence;
   sentAtUs = micros();
   waitingForPong = true;
-  ++stats.sent;
-  ++totalSent;
+  stats.sent++;
+  totalSent++;
 }
 
 void sendPong(const ReceivedFrame &frame) {
-  if (!addPeer(frame.mac)) {
-    return;
-  }
+  if (!addPeer(frame.mac)) return;
 
   TestPacket packet{
       PACKET_MAGIC,
@@ -252,14 +241,13 @@ void processReceivedFrames() {
   ReceivedFrame frame{};
   while (xQueueReceive(rxQueue, &frame, 0) == pdTRUE) {
     if (frame.packet.magic != PACKET_MAGIC) {
-      ++invalidPackets;
-      continue;
+      invalidPackets++; continue;
     }
 
     if (!IS_INITIATOR && frame.packet.type == PACKET_PING) {
-      ++stats.received;
-      ++totalReceived;
-      ++stats.pingRssiSamples;
+      stats.received++;
+      totalReceived++;
+      stats.pingRssiSamples++;
       stats.pingRssiTotal += frame.rssi;
       if (frame.rssi < stats.pingRssiMin) stats.pingRssiMin = frame.rssi;
       if (frame.rssi > stats.pingRssiMax) stats.pingRssiMax = frame.rssi;
@@ -268,15 +256,18 @@ void processReceivedFrames() {
                waitingForPong && frame.packet.sequence == pendingSequence) {
       const uint32_t rttUs = micros() - sentAtUs;
       waitingForPong = false;
-      ++stats.received;
-      ++totalReceived;
+      stats.received++;
+      totalReceived++;
+
       stats.rttTotalUs += rttUs;
       if (rttUs < stats.rttMinUs) stats.rttMinUs = rttUs;
       if (rttUs > stats.rttMaxUs) stats.rttMaxUs = rttUs;
+
       stats.pongRssiTotal += frame.rssi;
       if (frame.rssi < stats.pongRssiMin) stats.pongRssiMin = frame.rssi;
       if (frame.rssi > stats.pongRssiMax) stats.pongRssiMax = frame.rssi;
-      ++stats.pingRssiSamples;
+
+      stats.pingRssiSamples++;
       stats.pingRssiTotal += frame.packet.pingRssi;
       if (frame.packet.pingRssi < stats.pingRssiMin) {
         stats.pingRssiMin = frame.packet.pingRssi;
@@ -285,7 +276,7 @@ void processReceivedFrames() {
         stats.pingRssiMax = frame.packet.pingRssi;
       }
     } else {
-      ++invalidPackets;
+      invalidPackets++;
     }
   }
 }
@@ -400,9 +391,7 @@ void setup() {
   }
 
   esp_now_register_recv_cb(onDataReceived);
-  if (IS_INITIATOR && !addPeer(BROADCAST_MAC)) {
-    return;
-  }
+  if (IS_INITIATOR && !addPeer(BROADCAST_MAC)) return;
 
   ready = true;
   Serial.printf("Papel: %s | canal: %u | PING por broadcast\r\n",
@@ -416,8 +405,7 @@ void setup() {
 
 void loop() {
   if (!ready) {
-    delay(1000);
-    return;
+    delay(1000); return;
   }
 
   processSerialCommands();
@@ -429,8 +417,8 @@ void loop() {
         static_cast<int32_t>(micros() - sentAtUs) >=
             static_cast<int32_t>(PONG_TIMEOUT_MS * 1000UL)) {
       waitingForPong = false;
-      ++stats.lost;
-      ++totalLost;
+      stats.lost++;
+      totalLost++;
     }
 
     if (!waitingForPong &&
@@ -443,11 +431,8 @@ void loop() {
   if (static_cast<uint32_t>(nowMs - lastReportMs) >= REPORT_INTERVAL_MS &&
       (!IS_INITIATOR || !waitingForPong)) {
     lastReportMs = nowMs;
-    if (IS_INITIATOR) {
-      printInitiatorReport();
-    } else {
-      printResponderReport();
-    }
+    if (IS_INITIATOR) printInitiatorReport();
+    else              printResponderReport();
   }
 
   delay(1);
