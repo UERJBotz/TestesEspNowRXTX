@@ -6,6 +6,8 @@ scan das redes Wi-Fi visiveis e escolhe o menos ocupado entre os canais 1, 6 e
 iniciador; entao ambos fixam o canal e comecam o teste de RTT, perda de pacotes
 e RSSI.
 
+O LED integrado (`LED_BUILTIN`) fica aceso no iniciador e apagado no respondedor.
+
 Na raiz do projeto, grave um dispositivo de cada vez:
 
 ```sh

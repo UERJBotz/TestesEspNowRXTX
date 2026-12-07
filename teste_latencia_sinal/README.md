@@ -4,6 +4,8 @@ Sketch Arduino para testar dois ESP32-C3 usando ESP-NOW, sem roteador. Um envia
 PINGs e mede o tempo de ida e volta (RTT); o outro responde. O RSSI da recepcao
 e medido nos dois sentidos, e o iniciador contabiliza respostas e perdas.
 
+O LED integrado (`LED_BUILTIN`) fica aceso no iniciador e apagado no respondedor.
+
 ## Requisitos
 
 - Duas placas ESP32-C3.
