@@ -365,8 +365,7 @@ void setup() {
   pinMode(LED_BUILTIN, OUTPUT);
   digitalWrite(LED_BUILTIN, IS_INITIATOR ? HIGH : LOW);
 
-  Serial.begin(115200);
-  delay(500);
+  Serial.begin(115200); delay(500);
   Serial.println("\nTeste de latencia e sinal ESP-NOW - ESP32-C3");
 
   WiFi.mode(WIFI_STA);

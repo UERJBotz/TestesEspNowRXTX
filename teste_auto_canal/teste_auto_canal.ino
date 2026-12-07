@@ -129,13 +129,13 @@ void onDataReceived(const esp_now_recv_info_t *info, const uint8_t *data,
                     int length) {
   if (info == nullptr || info->src_addr == nullptr || info->rx_ctrl == nullptr ||
       data == nullptr || rxQueue == nullptr) {
-    ++malformedFrames;
+    malformedFrames++;
     return;
   }
 
-  ++rxCallbackFrames;
+  rxCallbackFrames++;
   if (length != sizeof(TestPacket)) {
-    ++malformedFrames;
+    malformedFrames++;
     return;
   }
 
@@ -144,7 +144,7 @@ void onDataReceived(const esp_now_recv_info_t *info, const uint8_t *data,
   memcpy(frame.mac, info->src_addr, sizeof(frame.mac));
   frame.rssi = info->rx_ctrl->rssi;
   if (xQueueSend(rxQueue, &frame, 0) != pdTRUE) {
-    ++droppedFrames;
+    droppedFrames++;
   }
 }
 
@@ -157,13 +157,13 @@ uint8_t chooseChannel() {
   }
 
   uint32_t scores[CHANNEL_COUNT] = {};
-  for (int16_t network = 0; network < networkCount; ++network) {
+  for (int16_t network = 0; network < networkCount; network++) {
     const int32_t networkChannel = WiFi.channel(network);
     const int32_t rssi = WiFi.RSSI(network);
     const uint32_t signalWeight =
         static_cast<uint32_t>(rssi + 100 > 0 ? rssi + 100 : 1);
 
-    for (size_t candidate = 0; candidate < CHANNEL_COUNT; ++candidate) {
+    for (size_t candidate = 0; candidate < CHANNEL_COUNT; candidate++) {
       const int32_t distance =
           abs(networkChannel - static_cast<int32_t>(CHANNELS[candidate]));
       if (distance <= 4) {
@@ -174,7 +174,7 @@ uint8_t chooseChannel() {
   WiFi.scanDelete();
 
   size_t bestIndex = 0;
-  for (size_t i = 1; i < CHANNEL_COUNT; ++i) {
+  for (size_t i = 1; i < CHANNEL_COUNT; i++) {
     if (scores[i] < scores[bestIndex]) {
       bestIndex = i;
     }
@@ -250,7 +250,7 @@ void startAutoPowerSweep() {
   if (!setTxPowerDbm(TX_POWER_LEVELS[0])) {
     return;
   }
-  for (size_t i = 0; i < TX_POWER_LEVEL_COUNT; ++i) {
+  for (size_t i = 0; i < TX_POWER_LEVEL_COUNT; i++) {
     powerSweepResults[i] = PowerSweepResult{};
   }
   powerLevelIndex = 0;
@@ -283,7 +283,7 @@ void advanceAutoPowerSweep(uint32_t nowMs) {
 
   reportPowerLevel(powerLevelIndex);
   if (powerLevelIndex + 1 < TX_POWER_LEVEL_COUNT) {
-    ++powerLevelIndex;
+    powerLevelIndex++;
     powerLevelStartedMs = nowMs;
     if (!setTxPowerDbm(TX_POWER_LEVELS[powerLevelIndex])) {
       autoPowerSweepActive = false;
@@ -294,7 +294,7 @@ void advanceAutoPowerSweep(uint32_t nowMs) {
   size_t bestIndex = 0;
   bool foundMeasurement = false;
   double bestRssi = -1000.0;
-  for (size_t i = 0; i < TX_POWER_LEVEL_COUNT; ++i) {
+  for (size_t i = 0; i < TX_POWER_LEVEL_COUNT; i++) {
     const PowerSweepResult &result = powerSweepResults[i];
     if (result.samples < MIN_POWER_LEVEL_SAMPLES) {
       continue;
@@ -354,7 +354,7 @@ void handleSerialCommand(char *command) {
   char *end = nullptr;
   const long dbm = strtol(command + 1, &end, 10);
   while (*end == ' ' || *end == '\t') {
-    ++end;
+    end++;
   }
   if (end == command + 1 || *end != '\0' ||
       dbm < MIN_TX_POWER_DBM || dbm > MAX_TX_POWER_DBM) {
@@ -441,7 +441,7 @@ void sendPing() {
   pendingSequence = packet.sequence;
   sentAtUs = micros();
   waitingForPong = true;
-  ++stats.sent;
+  stats.sent++;
 }
 
 void sendPong(const ReceivedFrame &frame) {
@@ -465,7 +465,7 @@ void processReceivedFrames() {
   ReceivedFrame frame{};
   while (xQueueReceive(rxQueue, &frame, 0) == pdTRUE) {
     if (frame.packet.magic != PACKET_MAGIC) {
-      ++invalidPackets;
+      invalidPackets++;
       continue;
     }
 
@@ -486,19 +486,19 @@ void processReceivedFrames() {
                  frame.packet.sequence == pendingSequence) {
         const uint32_t rttUs = micros() - sentAtUs;
         waitingForPong = false;
-        ++stats.received;
+        stats.received++;
         stats.rttTotalUs += rttUs;
         if (rttUs < stats.rttMinUs) stats.rttMinUs = rttUs;
         if (rttUs > stats.rttMaxUs) stats.rttMaxUs = rttUs;
         stats.pongRssiTotal += frame.rssi;
         if (frame.rssi < stats.pongRssiMin) stats.pongRssiMin = frame.rssi;
         if (frame.rssi > stats.pongRssiMax) stats.pongRssiMax = frame.rssi;
-        ++stats.pingRssiSamples;
+        stats.pingRssiSamples++;
         stats.pingRssiTotal += frame.packet.pingRssi;
         if (autoPowerSweepActive) {
           PowerSweepResult &result = powerSweepResults[powerLevelIndex];
           result.rssiTotal += frame.rssi + frame.packet.pingRssi;
-          ++result.samples;
+          result.samples++;
         }
         if (frame.packet.pingRssi < stats.pingRssiMin) {
           stats.pingRssiMin = frame.packet.pingRssi;
@@ -507,7 +507,7 @@ void processReceivedFrames() {
           stats.pingRssiMax = frame.packet.pingRssi;
         }
       } else {
-        ++invalidPackets;
+        invalidPackets++;
       }
       continue;
     }
@@ -530,17 +530,17 @@ void processReceivedFrames() {
       if (frame.packet.txPowerDbm < MIN_TX_POWER_DBM ||
           frame.packet.txPowerDbm > MAX_TX_POWER_DBM ||
           !setTxPowerDbm(frame.packet.txPowerDbm)) {
-        ++invalidPackets;
+        invalidPackets++;
         continue;
       }
-      ++stats.received;
-      ++stats.pingRssiSamples;
+      stats.received++;
+      stats.pingRssiSamples++;
       stats.pingRssiTotal += frame.rssi;
       if (frame.rssi < stats.pingRssiMin) stats.pingRssiMin = frame.rssi;
       if (frame.rssi > stats.pingRssiMax) stats.pingRssiMax = frame.rssi;
       sendPong(frame);
     } else {
-      ++invalidPackets;
+      invalidPackets++;
     }
   }
 }
@@ -603,8 +603,7 @@ void setup() {
   pinMode(LED_BUILTIN, OUTPUT);
   digitalWrite(LED_BUILTIN, IS_INITIATOR ? HIGH : LOW);
 
-  Serial.begin(115200);
-  delay(500);
+  Serial.begin(115200); delay(500);
   Serial.println("\r\nTeste ESP-NOW com selecao automatica de canal");
 
   WiFi.mode(WIFI_STA);
@@ -716,7 +715,7 @@ void loop() {
         static_cast<int32_t>(micros() - sentAtUs) >=
             static_cast<int32_t>(PONG_TIMEOUT_MS * 1000UL)) {
       waitingForPong = false;
-      ++stats.lost;
+      stats.lost++;
     }
     if (!waitingForPong &&
         static_cast<uint32_t>(nowMs - lastPingMs) >= PING_INTERVAL_MS) {
